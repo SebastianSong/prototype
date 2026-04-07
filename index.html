@@ -1,0 +1,2248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WaferAI — 반도체 공정 이상 탐지 시스템</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --bg-0: #e8ecf0;
+    --bg-1: #ffffff;
+    --bg-2: #f2f4f7;
+    --bg-3: #e4e8ed;
+    --border: #c8cdd6;
+    --border-bright: #a8b0bc;
+    --text-1: #0f1520;
+    --text-2: #2d3748;
+    --text-3: #5a6478;
+    --accent-blue: #005faa;
+    --accent-cyan: #007899;
+    --accent-green: #0a7a52;
+    --accent-yellow: #b06e00;
+    --accent-red: #b52020;
+    --accent-orange: #c05010;
+    --glow-blue: rgba(0,95,170,0.12);
+    --glow-red: rgba(181,32,32,0.12);
+    --glow-green: rgba(10,122,82,0.12);
+    --mono: 'Pretendard', sans-serif;
+    --sans: 'Pretendard', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg-0);
+    color: var(--text-1);
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── LOGIN SCREEN ── */
+  #login-screen {
+    position: fixed; inset:0; z-index:100;
+    background: var(--bg-0);
+    display: flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    animation: fadeIn 0.6s ease;
+  }
+  #login-screen .brand {
+    font-size: 15px; letter-spacing: 0.25em;
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+    text-transform: uppercase; font-weight: 700;
+  }
+  #login-screen h1 {
+    font-size: 52px; font-weight:800;
+    letter-spacing:-1px; margin-bottom:6px;
+    background: linear-gradient(135deg, #1a1f2e, #005faa);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  #login-screen .sub {
+    font-size:15px; color:var(--text-3); font-weight:500; margin-bottom:52px;
+  }
+  .form-group label {
+    display:block; font-size:13px; font-weight:700;
+    color:var(--text-2); letter-spacing:0.05em; margin-bottom:8px;
+    text-transform:uppercase;
+  }
+  .form-group {
+    margin-bottom: 22px;
+  }
+  .form-group input {
+    width:100%; background:var(--bg-1);
+    border:1px solid var(--border); border-radius:8px;
+    color:var(--text-1); font-size:16px; font-weight:500;
+    padding:12px 16px; outline:none; transition:border 0.2s;
+  }
+  .form-group input:focus { border-color:var(--accent-blue); box-shadow:0 0 0 3px rgba(0,95,170,0.1); }
+  .login-box {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 44px;
+    width: 400px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  }
+  .login-btn {
+    width:100%; padding:14px;
+    background: linear-gradient(135deg, var(--accent-blue), #004d99);
+    border:none; border-radius:8px; color:#fff;
+    font-size:16px; font-weight:700; letter-spacing:0.05em;
+    cursor:pointer; transition:opacity 0.2s;
+    text-transform:uppercase;
+    margin-top: 8px;
+  }
+  .login-btn:hover { opacity:0.88; }
+  .login-info {
+    text-align:center; margin-top:18px;
+    font-size:13px; color:var(--text-3); font-weight:500;
+  }
+
+  /* ── MAIN APP ── */
+  #app { display:none; min-height:100vh; }
+  #app.active { display:flex; flex-direction:column; animation:fadeIn 0.4s ease; }
+
+  /* TOP NAV */
+  .topbar {
+    height:60px;
+    background:var(--bg-1);
+    border-bottom:2px solid var(--border);
+    display:flex; align-items:center;
+    padding:0 28px; gap:24px;
+    position:sticky; top:0; z-index:50;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .topbar-brand {
+    font-family:var(--mono); font-size:18px; font-weight:700;
+    color:var(--accent-blue); letter-spacing:0.03em;
+    display:flex; align-items:center; gap:8px;
+  }
+  .topbar-brand .dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--accent-blue);
+    box-shadow:0 0 8px var(--accent-blue);
+    animation:pulse 2s infinite;
+  }
+  .topbar-nav {
+    display:flex; gap:2px; margin-left:8px;
+  }
+  .nav-btn {
+    padding:5px 14px; border-radius:4px; border:none;
+    background:transparent; color:var(--text-2);
+    font-size:12px; font-family:var(--mono); cursor:pointer;
+    transition:all 0.15s; letter-spacing:0.05em;
+  }
+  .nav-btn:hover { background:var(--bg-3); color:var(--text-1); }
+  .nav-btn.active { background:var(--glow-blue); color:var(--accent-blue); }
+  .topbar-right {
+    margin-left:auto; display:flex; align-items:center; gap:16px;
+  }
+  .status-pill {
+    display:flex; align-items:center; gap:6px;
+    font-size:14px; font-weight:500;
+    color:var(--accent-green);
+  }
+  .status-pill .dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--accent-green); animation:pulse 1.5s infinite;
+  }
+  .user-chip {
+    font-size:13px; font-weight:500;
+    color:var(--text-2); padding:5px 12px;
+    border:1px solid var(--border); border-radius:6px;
+    background: var(--bg-2);
+  }
+
+  /* LAYOUT */
+  .main-layout {
+    display:flex; flex:1;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width:240px; min-width:240px;
+    background:var(--bg-1);
+    border-right:1px solid var(--border);
+    padding:16px 0;
+    overflow-y:auto;
+  }
+  .sidebar-section {
+    padding:0 16px; margin-bottom:8px;
+  }
+  .sidebar-title {
+    font-size:10px; font-family:var(--mono);
+    color:var(--text-3); letter-spacing:0.15em;
+    text-transform:uppercase; padding:8px 0 4px;
+  }
+  .equip-item {
+    display:flex; align-items:center; gap:8px;
+    padding:9px 10px; border-radius:6px;
+    cursor:pointer; transition:all 0.15s;
+    margin-bottom:2px; position:relative;
+  }
+  .equip-item:hover { background:var(--bg-3); }
+  .equip-item.active { background:var(--glow-blue); border:1px solid rgba(14,165,233,0.2); }
+  .equip-item.alert { }
+  .equip-icon {
+    width:28px; height:28px; border-radius:5px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-family:var(--mono); font-weight:700;
+    background:var(--bg-3); color:var(--text-2);
+    flex-shrink:0;
+  }
+  .equip-item.active .equip-icon { background:var(--glow-blue); color:var(--accent-blue); }
+  .equip-item.alert .equip-icon { background:var(--glow-red); color:var(--accent-red); }
+  .equip-info { flex:1; min-width:0; }
+  .equip-name {
+    font-size:12px; color:var(--text-1); white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  .equip-status { font-size:10px; font-family:var(--mono); color:var(--text-3); }
+  .alert-badge {
+    width:16px; height:16px; border-radius:50%;
+    background:var(--accent-red); color:#fff;
+    font-size:9px; font-family:var(--mono);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 8px rgba(239,68,68,0.5);
+    flex-shrink:0;
+  }
+  .ok-dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--accent-green); flex-shrink:0;
+  }
+
+  /* CONTENT */
+  .content { flex:1; overflow-y:auto; }
+
+  /* PAGES */
+  .page { display:none; padding:24px; }
+  .page.active { display:block; animation:fadeIn 0.3s ease; }
+
+  /* OVERVIEW PAGE */
+  .page-header {
+    display:flex; align-items:center; gap:12px;
+    margin-bottom:24px;
+  }
+  .page-title { font-size:24px; font-weight:700; letter-spacing:-0.3px; }
+  .page-sub { font-size:14px; color:var(--text-3); font-weight:500; margin-left:auto; }
+
+  .kpi-row {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px;
+    margin-bottom:24px;
+  }
+  .kpi-card {
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:10px; padding:18px;
+    position:relative; overflow:hidden;
+  }
+  .kpi-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  }
+  .kpi-card.blue::before { background:var(--accent-blue); }
+  .kpi-card.green::before { background:var(--accent-green); }
+  .kpi-card.yellow::before { background:var(--accent-yellow); }
+  .kpi-card.red::before { background:var(--accent-red); }
+  .kpi-label {
+    font-size:13px; font-weight:600; color:var(--text-2);
+    margin-bottom:10px; letter-spacing:0.01em;
+  }
+  .kpi-value {
+    font-size:36px; font-weight:800; letter-spacing:-1px;
+  }
+  .kpi-card.blue .kpi-value { color:var(--accent-blue); }
+  .kpi-card.green .kpi-value { color:var(--accent-green); }
+  .kpi-card.yellow .kpi-value { color:var(--accent-yellow); }
+  .kpi-card.red .kpi-value { color:var(--accent-red); }
+  .kpi-footer { font-size:13px; color:var(--text-3); font-weight:500; margin-top:6px; }
+
+  /* EQUIP CARDS GRID */
+  .equip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .equip-card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: box-shadow 0.2s, transform 0.15s;
+  }
+  .equip-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); transform: translateY(-1px); }
+  .equip-card.card-alert { border-color: rgba(214,48,49,0.4); }
+  .equip-card.card-warn  { border-color: rgba(212,136,0,0.4); }
+  .equip-card-header {
+    display: flex; align-items: center; gap:12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-2);
+  }
+  .equip-card-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink:0;
+  }
+  .icon-ok   { background: rgba(13,158,110,0.12); color: var(--accent-green); }
+  .icon-warn { background: rgba(212,136,0,0.12);  color: var(--accent-yellow); }
+  .icon-alert{ background: rgba(214,48,49,0.12);  color: var(--accent-red); }
+  .equip-card-title { flex:1; }
+  .equip-card-title .ename { font-size: 16px; font-weight: 700; }
+  .equip-card-title .etype { font-size: 13px; color: var(--text-3); font-weight:500; margin-top:2px; }
+  .equip-card-status-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink:0;
+  }
+  .dot-ok   { background: var(--accent-green); box-shadow: 0 0 6px rgba(13,158,110,0.5); animation:pulse 2s infinite; }
+  .dot-warn { background: var(--accent-yellow); box-shadow: 0 0 6px rgba(212,136,0,0.5); animation:pulse 1.5s infinite; }
+  .dot-alert{ background: var(--accent-red);   box-shadow: 0 0 8px rgba(214,48,49,0.6); animation:pulse 1s infinite; }
+  .equip-card-body { padding: 14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .equip-stat-row { display: flex; gap: 8px; }
+  .equip-stat {
+    flex:1; background: var(--bg-2); border-radius:8px;
+    padding: 10px 12px; text-align: center;
+  }
+  .equip-stat .stat-label { font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:5px; }
+  .equip-stat .stat-val   { font-size:20px; font-weight:800; letter-spacing:-0.5px; }
+  .equip-stat .stat-val.ok   { color: var(--accent-green); }
+  .equip-stat .stat-val.warn { color: var(--accent-yellow); }
+  .equip-stat .stat-val.bad  { color: var(--accent-red); }
+  .equip-mini-bar { margin-top:2px; }
+  .equip-mini-bar .bar-label {
+    display:flex; justify-content:space-between;
+    font-size:13px; font-weight:600; color:var(--text-2); margin-bottom:5px;
+  }
+  .equip-mini-bar .bar-track {
+    height:7px; background:var(--bg-3); border-radius:4px; overflow:hidden;
+  }
+  .equip-mini-bar .bar-fill { height:100%; border-radius:4px; }
+  .equip-chambers { display:flex; gap:6px; flex-wrap:wrap; }
+  .chamber-chip {
+    padding:4px 12px; border-radius:5px; font-size:12px; font-weight:700;
+    border: 1px solid transparent;
+  }
+  .ch-ok   { background:rgba(10,122,82,0.14);  color:var(--accent-green);  border-color:rgba(10,122,82,0.3); }
+  .ch-warn { background:rgba(176,110,0,0.14);  color:var(--accent-yellow); border-color:rgba(176,110,0,0.3); }
+  .ch-alert{ background:rgba(181,32,32,0.14);  color:var(--accent-red);    border-color:rgba(181,32,32,0.3); }
+  .equip-card-footer {
+    padding:12px 18px; border-top:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:13px; font-weight:500; color:var(--text-2);
+  }
+  .view-detail-btn {
+    padding:7px 16px; border-radius:6px;
+    border:1px solid var(--accent-blue);
+    background:transparent; color:var(--accent-blue);
+    font-size:13px; font-weight:700; cursor:pointer;
+    transition:all 0.15s;
+  }
+  .view-detail-btn:hover { background:var(--glow-blue); }
+
+  /* ── SIDEBAR REDESIGN ── */
+  .sidebar {
+    width:240px; min-width:240px;
+    background:var(--bg-1);
+    border-right:2px solid var(--border);
+    display:flex; flex-direction:column;
+    overflow-y:auto;
+  }
+  .sidebar-menu { padding:14px 10px 6px; }
+  .sidebar-menu-item {
+    display:flex; align-items:center; gap:10px;
+    padding:11px 14px; border-radius:8px;
+    cursor:pointer; transition:all 0.15s;
+    margin-bottom:3px; font-size:15px; font-weight:600;
+    color:var(--text-2); border:1px solid transparent;
+  }
+  .sidebar-menu-item:hover { background:var(--bg-3); color:var(--text-1); }
+  .sidebar-menu-item.active {
+    background:var(--glow-blue);
+    border-color:rgba(0,95,170,0.25);
+    color:var(--accent-blue); font-weight:700;
+  }
+  .sidebar-menu-icon {
+    font-size:17px; width:22px; text-align:center; flex-shrink:0;
+  }
+  .sidebar-divider {
+    height:1px; background:var(--border);
+    margin:8px 12px;
+  }
+  .sidebar-group-title {
+    font-size:11px; font-weight:700; color:var(--text-3);
+    letter-spacing:0.12em; text-transform:uppercase;
+    padding:8px 14px 5px;
+  }
+  .sidebar-equip-item {
+    display:flex; align-items:center; gap:9px;
+    padding:9px 14px; border-radius:8px;
+    cursor:pointer; transition:all 0.15s;
+    margin:2px 10px; border:1px solid transparent;
+  }
+  .sidebar-equip-item:hover { background:var(--bg-3); }
+  .sidebar-equip-item.active {
+    background:var(--glow-blue); border-color:rgba(0,95,170,0.2);
+  }
+  .sidebar-equip-item.equip-alert { }
+  .sei-icon {
+    width:30px; height:30px; border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700; flex-shrink:0;
+  }
+  .sei-icon-ok    { background:rgba(10,122,82,0.14); color:var(--accent-green); }
+  .sei-icon-warn  { background:rgba(176,110,0,0.14); color:var(--accent-yellow); }
+  .sei-icon-alert { background:rgba(181,32,32,0.14); color:var(--accent-red); }
+  .sei-info { flex:1; min-width:0; }
+  .sei-name  { font-size:13px; font-weight:600; color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sei-status{ font-size:12px; color:var(--text-3); margin-top:1px; font-weight:500; }
+  .sei-badge {
+    width:18px; height:18px; border-radius:50%;
+    background:var(--accent-red); color:#fff;
+    font-size:10px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 6px rgba(181,32,32,0.4); flex-shrink:0;
+  }
+  .sei-ok-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--accent-green); flex-shrink:0;
+  }
+
+  /* ── AI INFERENCE RESULT CARD ── */
+  .ai-result-card {
+    background: linear-gradient(135deg, #fff5f5 0%, #fff8f0 100%);
+    border: 2px solid var(--accent-red);
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ai-result-card::before {
+    content: '';
+    position: absolute; top:0; left:0; right:0; height:4px;
+    background: linear-gradient(90deg, var(--accent-red), var(--accent-orange));
+  }
+  .ai-result-card.ai-ok {
+    background: linear-gradient(135deg, #f0faf6 0%, #f5fffe 100%);
+    border-color: var(--accent-green);
+  }
+  .ai-result-card.ai-ok::before {
+    background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan));
+  }
+  .ai-result-top {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 16px;
+  }
+  .ai-verdict-badge {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 20px; border-radius: 12px;
+    min-width: 100px;
+  }
+  .ai-verdict-badge.bad {
+    background: var(--accent-red); color: #fff;
+    box-shadow: 0 4px 16px rgba(214,48,49,0.35);
+  }
+  .ai-verdict-badge.good {
+    background: var(--accent-green); color: #fff;
+    box-shadow: 0 4px 16px rgba(13,158,110,0.3);
+  }
+  .ai-verdict-label { font-size:12px; opacity:0.9; letter-spacing:0.06em; font-weight:600; }
+  .ai-verdict-text  { font-size:26px; font-weight:900; letter-spacing:-0.5px; margin-top:3px; }
+  .ai-result-meta { flex:1; }
+  .ai-result-meta h3 { font-size:18px; font-weight:700; margin-bottom:6px; }
+  .ai-result-meta p  { font-size:14px; color:var(--text-2); line-height:1.6; }
+  .ai-confidence-row {
+    display: flex; align-items: center; gap: 12px; margin-top: 12px;
+  }
+  .ai-confidence-label { font-size:13px; font-weight:600; color:var(--text-2); white-space:nowrap; }
+  .ai-confidence-bar-wrap {
+    flex:1; height:10px; background:var(--bg-3);
+    border-radius:5px; overflow:hidden;
+  }
+  .ai-confidence-bar {
+    height:100%; border-radius:5px;
+    background: linear-gradient(90deg, var(--accent-orange), var(--accent-red));
+    transition: width 1s ease;
+  }
+  .ai-confidence-pct { font-size:18px; font-weight:800; color:var(--accent-red); white-space:nowrap; }
+  .ai-result-stats {
+    display: grid; grid-template-columns: repeat(3,1fr); gap:10px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(214,48,49,0.15);
+    margin-top: 4px;
+  }
+  .ai-stat-item { text-align:center; }
+  .ai-stat-label { font-size:12px; font-weight:600; color:var(--text-3); margin-bottom:4px; }
+  .ai-stat-value { font-size:17px; font-weight:800; color:var(--text-1); }
+  .ai-stat-value.danger { color:var(--accent-red); }
+  .ai-stat-value.warn   { color:var(--accent-yellow); }
+  .ai-stat-value.ok     { color:var(--accent-green); }
+
+  /* EQUIP SUBMENU */
+  .equip-submenu {
+    display: none;
+    margin: 0 10px 4px 10px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    animation: fadeIn 0.15s ease;
+  }
+  .equip-submenu.open { display: block; }
+  .submenu-item {
+    padding:10px 16px 10px 46px;
+    font-size:14px; font-weight:500;
+    color:var(--text-2);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    border-bottom: 1px solid var(--border);
+  }
+  .submenu-item:last-child { border-bottom: none; }
+  .submenu-item:hover { background: var(--glow-blue); color: var(--accent-blue); }
+  .submenu-item.submenu-warn:hover { background: rgba(212,136,0,0.08); color: var(--accent-yellow); }
+  .sidebar-equip-item.open { background: var(--bg-3); }
+
+  /* ALERT TABLE */
+  .section-card {
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:10px; margin-bottom:16px; overflow:hidden;
+  }
+  .section-head {
+    padding:14px 18px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-head-title {
+    font-size:15px; font-weight:700;
+    color:var(--text-1); letter-spacing:0.01em;
+  }
+  .section-head-badge {
+    padding:3px 10px; border-radius:4px;
+    font-size:12px; font-weight:700;
+  }
+  .badge-red { background:rgba(239,68,68,0.15); color:var(--accent-red); }
+  .badge-green { background:rgba(16,185,129,0.15); color:var(--accent-green); }
+  .badge-blue { background:rgba(14,165,233,0.15); color:var(--accent-blue); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th {
+    padding:12px 18px; text-align:left;
+    font-size:13px; font-weight:700;
+    color:var(--text-2);
+    letter-spacing:0.01em; border-bottom:2px solid var(--border);
+    background:var(--bg-2);
+  }
+  td {
+    padding:14px 18px; font-size:14px; font-weight:500;
+    border-bottom:1px solid var(--border);
+    color:var(--text-1);
+  }    border-bottom:1px solid var(--border);
+  }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(0,0,0,0.02); }
+  .td-mono { font-size:14px; font-weight:500; }
+  .status-badge {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:5px 12px; border-radius:6px; font-size:13px; font-weight:700;
+  }
+  .status-badge .dot2 { width:6px; height:6px; border-radius:50%; }
+  .sb-alert { background:rgba(181,32,32,0.12); color:var(--accent-red); border:1px solid rgba(181,32,32,0.25); }
+  .sb-alert .dot2 { background:var(--accent-red); }
+  .sb-ok { background:rgba(10,122,82,0.12); color:var(--accent-green); border:1px solid rgba(10,122,82,0.25); }
+  .sb-ok .dot2 { background:var(--accent-green); }
+  .sb-warn { background:rgba(176,110,0,0.12); color:var(--accent-yellow); border:1px solid rgba(176,110,0,0.25); }
+  .sb-warn .dot2 { background:var(--accent-yellow); }
+  .link-btn {
+    padding:7px 16px; border-radius:6px;
+    border:1px solid var(--accent-blue);
+    background:transparent; color:var(--accent-blue);
+    font-size:13px; font-weight:600; cursor:pointer;
+    transition:all 0.15s;
+  }
+  .link-btn:hover { background:var(--glow-blue); }
+
+  /* ── DETAIL PAGE ── */
+  .detail-header {
+    display:flex; align-items:center; gap:12px; margin-bottom:20px;
+  }
+  .back-btn {
+    display:flex; align-items:center; gap:6px;
+    padding:8px 16px; background:var(--bg-3);
+    border:1px solid var(--border); border-radius:8px;
+    color:var(--text-2); font-size:14px; font-weight:600;
+    cursor:pointer; transition:all 0.15s;
+  }
+  .back-btn:hover { color:var(--text-1); background:var(--border); }
+  .alert-banner {
+    background:rgba(239,68,68,0.08);
+    border:1px solid rgba(239,68,68,0.3);
+    border-radius:8px; padding:12px 18px;
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:20px;
+  }
+  .alert-icon { font-size:20px; }
+  .alert-text { font-size:13px; }
+  .alert-text strong { color:var(--accent-red); }
+
+  /* PROCESS DIAGRAM */
+  .process-diagram {
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:10px; padding:24px; margin-bottom:16px;
+  }
+  .process-title {
+    font-size:13px; font-weight:700; color:var(--text-2);
+    text-transform:uppercase; letter-spacing:0.08em; margin-bottom:22px;
+  }
+  .process-flow {
+    display:flex; align-items:center; gap:0; overflow-x:auto; padding-bottom:8px;
+  }
+  .proc-step {
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    min-width:80px;
+  }
+  .proc-node {
+    width:62px; height:62px; border-radius:50%;
+    border:2px solid var(--border); background:var(--bg-2);
+    display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:700; color:var(--text-2);
+    text-align:center; transition:all 0.2s; cursor:pointer;
+    position:relative;
+  }
+  .proc-node:hover { border-color:var(--accent-blue); color:var(--accent-blue); }
+  .proc-node.normal { border-color:var(--accent-green); color:var(--accent-green); }
+  .proc-node.alert {
+    border-color:var(--accent-red); background:rgba(181,32,32,0.08);
+    color:var(--accent-red); box-shadow:0 0 16px rgba(181,32,32,0.3);
+    animation:glowPulse 2s infinite;
+  }
+  .proc-node.warn { border-color:var(--accent-yellow); color:var(--accent-yellow); }
+  .proc-label { font-size:12px; font-weight:600; color:var(--text-2); text-align:center; margin-top:2px; }
+  .proc-arrow {
+    flex:1; height:2px; min-width:20px;
+    background:var(--border); position:relative; top:-8px;
+  }
+  .proc-arrow::after {
+    content:''; position:absolute; right:-4px; top:-3px;
+    border:4px solid transparent; border-left:6px solid var(--border);
+  }
+
+  /* TWO-COL */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .three-col { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:16px; }
+
+  /* HEATMAP */
+  .heatmap-grid {
+    display:grid; grid-template-columns:repeat(8,1fr); gap:4px; padding:16px;
+  }
+  .heat-cell {
+    aspect-ratio:1; border-radius:4px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:9px; font-family:var(--mono); color:rgba(0,0,0,0.55);
+    transition:all 0.15s; position:relative;
+  }
+  .heat-cell:hover { transform:scale(1.15); z-index:5; }
+  .heat-cell.h0 { background:#e4e8ef; color:#8896a8; }
+  .heat-cell.h1 { background:rgba(13,158,110,0.18); color:#0d9e6e; }
+  .heat-cell.h2 { background:rgba(212,136,0,0.22); color:#9a6200; }
+  .heat-cell.h3 { background:rgba(224,112,32,0.30); color:#a04000; }
+  .heat-cell.h4 { background:rgba(214,48,49,0.40); color:#8b0000; }
+  .heat-cell.h5 { background:rgba(214,48,49,0.75); color:#fff; box-shadow:0 0 10px rgba(214,48,49,0.3); }
+  .heat-tooltip {
+    position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%);
+    background:#fff; border:1px solid var(--border-bright);
+    padding:6px 10px; border-radius:4px;
+    font-size:10px; font-family:var(--mono); white-space:nowrap;
+    pointer-events:none; opacity:0; transition:opacity 0.15s; z-index:10;
+  }
+  .heat-cell:hover .heat-tooltip { opacity:1; }
+
+  /* CHART */
+  .chart-container { padding:16px; position:relative; }
+  svg.sparkline { width:100%; overflow:visible; }
+
+  /* SENSOR LIST */
+  .sensor-list { padding:12px; display:flex; flex-direction:column; gap:6px; }
+  .sensor-row {
+    display:flex; align-items:center; gap:10px;
+    padding:8px 10px; border-radius:6px;
+    background:var(--bg-3); cursor:pointer; transition:all 0.15s;
+  }
+  .sensor-row:hover { background:var(--border); }
+  .sensor-row.selected { background:var(--glow-blue); border:1px solid rgba(14,165,233,0.2); }
+  .sensor-rank {
+    font-size:13px; font-weight:600; color:var(--text-3);
+    width:18px; text-align:right;
+  }
+  .sensor-name { flex:1; font-size:14px; font-weight:600; color:var(--text-1); }
+  .sensor-bar-wrap { width:90px; height:6px; background:var(--bg-3); border-radius:3px; }
+  .sensor-bar { height:100%; border-radius:3px; }
+  .sensor-contrib { font-size:13px; font-weight:700; color:var(--text-2); width:40px; text-align:right; }
+
+  /* XAI PANEL */
+  .xai-panel {
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:10px; overflow:hidden;
+  }
+  .xai-tab-bar {
+    display:flex; border-bottom:1px solid var(--border);
+    background:var(--bg-1);
+  }
+  .xai-tab {
+    padding:12px 20px; font-size:14px; font-weight:600;
+    color:var(--text-3); cursor:pointer; border-bottom:2px solid transparent;
+    transition:all 0.15s;
+  }
+  .xai-tab:hover { color:var(--text-1); }
+  .xai-tab.active { color:var(--accent-blue); border-bottom-color:var(--accent-blue); }
+  .xai-content { padding:18px; }
+  .check-list { display:flex; flex-direction:column; gap:8px; }
+  .check-item {
+    display:flex; align-items:flex-start; gap:10px;
+    padding:10px 12px; border-radius:6px;
+    background:var(--bg-3); border-left:3px solid transparent;
+  }
+  .check-item.priority-high { border-left-color:var(--accent-red); }
+  .check-item.priority-med { border-left-color:var(--accent-yellow); }
+  .check-item.priority-low { border-left-color:var(--accent-green); }
+  .check-num {
+    width:18px; height:18px; border-radius:50%;
+    font-size:10px; font-family:var(--mono);
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; margin-top:1px;
+  }
+  .check-item.priority-high .check-num { background:rgba(239,68,68,0.2); color:var(--accent-red); }
+  .check-item.priority-med .check-num { background:rgba(245,158,11,0.2); color:var(--accent-yellow); }
+  .check-item.priority-low .check-num { background:rgba(16,185,129,0.2); color:var(--accent-green); }
+  .check-body { flex:1; }
+  .check-title { font-size:14px; font-weight:600; margin-bottom:4px; }
+  .check-desc { font-size:13px; color:var(--text-2); font-weight:500; line-height:1.5; }
+  .priority-tag {
+    font-size:11px; font-weight:700; padding:3px 9px; border-radius:4px;
+    text-transform:uppercase; letter-spacing:0.05em; flex-shrink:0; margin-top:2px;
+  }
+  .pt-high { background:rgba(239,68,68,0.15); color:var(--accent-red); }
+  .pt-med { background:rgba(245,158,11,0.15); color:var(--accent-yellow); }
+  .pt-low { background:rgba(16,185,129,0.15); color:var(--accent-green); }
+
+  /* RETRAIN MODAL */
+  .retrain-banner {
+    background:rgba(14,165,233,0.06);
+    border:1px solid rgba(14,165,233,0.25);
+    border-radius:8px; padding:14px 18px;
+    display:flex; align-items:center; gap:12px;
+    margin-top:16px;
+  }
+  .retrain-text { flex:1; }
+  .retrain-text p { font-size:14px; color:var(--text-2); margin-top:5px; }
+  .retrain-text h4 { font-size:16px; font-weight:700; }
+  .btn-primary {
+    padding:10px 20px; border-radius:8px;
+    background:linear-gradient(135deg, var(--accent-blue), #004d99);
+    border:none; color:#fff; font-size:14px; font-weight:700;
+    cursor:pointer; transition:opacity 0.2s; white-space:nowrap;
+  }
+  .btn-primary:hover { opacity:0.88; }
+  .btn-ghost {
+    padding:10px 20px; border-radius:8px;
+    border:1px solid var(--border-bright);
+    background:var(--bg-1); color:var(--text-2); font-size:14px; font-weight:600;
+    cursor:pointer; transition:all 0.2s;
+  }
+  .btn-ghost:hover { color:var(--text-1); border-color:var(--text-2); }
+
+  /* CLUSTER VIZ */
+  .cluster-viz { padding:16px; display:flex; justify-content:center; }
+  canvas#clusterCanvas { border-radius:8px; }
+
+  /* TIME SERIES PAGE */
+  .ts-controls {
+    display:flex; gap:10px; margin-bottom:16px; align-items:center; flex-wrap:wrap;
+  }
+  .ts-select {
+    padding:8px 14px; background:var(--bg-1);
+    border:1px solid var(--border); border-radius:6px;
+    color:var(--text-1); font-size:14px; font-weight:500;
+    outline:none; cursor:pointer;
+  }
+  .ts-select:focus { border-color:var(--accent-blue); }
+  .range-btn {
+    padding:7px 14px; border-radius:6px;
+    border:1px solid var(--border); background:var(--bg-1);
+    color:var(--text-2); font-size:13px; font-weight:600;
+    cursor:pointer; transition:all 0.15s;
+  }
+  .range-btn.active, .range-btn:hover {
+    background:var(--glow-blue); color:var(--accent-blue); border-color:var(--accent-blue);
+  }
+  .chart-legend {
+    display:flex; gap:20px; padding:0 18px 14px; flex-wrap:wrap;
+  }
+  .legend-item {
+    display:flex; align-items:center; gap:7px;
+    font-size:13px; font-weight:600; color:var(--text-2);
+  }
+  .legend-line { width:20px; height:2px; border-radius:1px; }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes glowPulse {
+    0%,100%{box-shadow:0 0 16px rgba(239,68,68,0.3)}
+    50%{box-shadow:0 0 28px rgba(239,68,68,0.6)}
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border-bright); border-radius:2px; }
+
+  /* TOAST */
+  .toast {
+    position:fixed; bottom:28px; right:28px;
+    background:var(--text-1); color:#fff; border-radius:10px; padding:14px 22px;
+    font-size:14px; font-weight:600;
+    z-index:200; animation:slideUp 0.3s ease;
+    display:none; box-shadow:0 4px 20px rgba(0,0,0,0.18);
+  }
+  .toast.show { display:block; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Modal */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(26,31,46,0.5);
+    display:none; align-items:center; justify-content:center; z-index:150;
+  }
+  .modal-overlay.open { display:flex; animation:fadeIn 0.2s ease; }
+  .modal-box {
+    background:var(--bg-2); border:1px solid var(--border-bright);
+    border-radius:12px; padding:28px; width:480px; max-width:90vw;
+  }
+  .modal-title { font-size:20px; font-weight:700; margin-bottom:6px; }
+  .modal-sub { font-size:14px; color:var(--text-2); font-weight:500; margin-bottom:22px; }
+  .modal-params { display:flex; flex-direction:column; gap:14px; margin-bottom:22px; }
+  .param-row { display:flex; align-items:center; gap:14px; }
+  .param-label { font-size:14px; font-weight:600; color:var(--text-2); width:160px; flex-shrink:0; }
+  .param-input {
+    flex:1; background:var(--bg-2);
+    border:1px solid var(--border); border-radius:6px;
+    color:var(--text-1); font-size:14px; font-weight:500;
+    padding:9px 12px; outline:none;
+  }
+  .param-input:focus { border-color:var(--accent-blue); }
+  .modal-footer { display:flex; gap:8px; justify-content:flex-end; }
+
+  .inline-tag {
+    display:inline-block; padding:1px 6px; border-radius:3px;
+    font-size:9px; font-family:var(--mono); vertical-align:middle;
+    margin-left:4px;
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="brand">SEMICONDUCTOR PROCESS AI</div>
+  <h1>WaferAI</h1>
+  <div class="sub">Anomaly Detection &amp; Process Monitoring System v2.4.1</div>
+  <div class="login-box">
+    <div class="form-group">
+      <label>User ID</label>
+      <input type="text" value="engineer_01" id="uid">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" value="••••••••" id="pw">
+    </div>
+    <button class="login-btn" onclick="doLogin()">LOGIN</button>
+    <div class="login-info">S Semiconductor · Fab3 Line · © 2025 WaferAI</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand" onclick="goHome(null)" style="cursor:pointer;">
+      <div class="dot"></div>
+      WaferAI
+    </div>
+    <div class="topbar-right">
+      <div class="status-pill"><div class="dot"></div>실시간 수집 중</div>
+      <div class="user-chip">engineer_01 · Fab3</div>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <!-- 홈 메뉴 -->
+      <div class="sidebar-menu">
+        <div class="sidebar-menu-item active" id="menu-home" onclick="goHome(this)">
+          <span class="sidebar-menu-icon">🏠</span>
+          홈
+        </div>
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <!-- 설비 목록 (클릭 시 서브메뉴 펼침) -->
+      <div class="sidebar-group-title">설비 목록</div>
+      <div id="sidebar-equip-list">
+
+        <!-- EQ-CVD-01 (이상) -->
+        <div class="sidebar-equip-item equip-alert" id="sei-EQ-CVD-01" onclick="toggleEquipMenu(this,'EQ-CVD-01','alert')">
+          <div class="sei-icon sei-icon-alert">C1</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-CVD-01</div>
+            <div class="sei-status">CH2 이상 감지</div>
+          </div>
+          <div class="sei-badge">!</div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-CVD-01">
+          <div class="submenu-item" onclick="goDetail()">⚠ 이상 상세 분석</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-CVD-02 -->
+        <div class="sidebar-equip-item" id="sei-EQ-CVD-02" onclick="toggleEquipMenu(this,'EQ-CVD-02','ok')">
+          <div class="sei-icon sei-icon-ok">C2</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-CVD-02</div>
+            <div class="sei-status">정상 운행 중</div>
+          </div>
+          <div class="sei-ok-dot"></div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-CVD-02">
+          <div class="submenu-item" onclick="openEquipPage('EQ-CVD-02')">📋 설비 현황 보기</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-ETCH-01 -->
+        <div class="sidebar-equip-item" id="sei-EQ-ETCH-01" onclick="toggleEquipMenu(this,'EQ-ETCH-01','ok')">
+          <div class="sei-icon sei-icon-ok">E1</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-ETCH-01</div>
+            <div class="sei-status">정상 운행 중</div>
+          </div>
+          <div class="sei-ok-dot"></div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-ETCH-01">
+          <div class="submenu-item" onclick="openEquipPage('EQ-ETCH-01')">📋 설비 현황 보기</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-ETCH-02 (경고) -->
+        <div class="sidebar-equip-item equip-alert" id="sei-EQ-ETCH-02" onclick="toggleEquipMenu(this,'EQ-ETCH-02','warn')">
+          <div class="sei-icon sei-icon-warn">E2</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-ETCH-02</div>
+            <div class="sei-status">CH1 경고</div>
+          </div>
+          <div class="sei-badge" style="background:var(--accent-yellow);box-shadow:0 0 6px rgba(212,136,0,0.4);">!</div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-ETCH-02">
+          <div class="submenu-item submenu-warn" onclick="goDetail()">⚠ 이상 상세 분석</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-CMP-01 -->
+        <div class="sidebar-equip-item" id="sei-EQ-CMP-01" onclick="toggleEquipMenu(this,'EQ-CMP-01','ok')">
+          <div class="sei-icon sei-icon-ok">P1</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-CMP-01</div>
+            <div class="sei-status">정상 운행 중</div>
+          </div>
+          <div class="sei-ok-dot"></div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-CMP-01">
+          <div class="submenu-item" onclick="openEquipPage('EQ-CMP-01')">📋 설비 현황 보기</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-PVD-01 -->
+        <div class="sidebar-equip-item" id="sei-EQ-PVD-01" onclick="toggleEquipMenu(this,'EQ-PVD-01','ok')">
+          <div class="sei-icon sei-icon-ok">V1</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-PVD-01</div>
+            <div class="sei-status">정상 운행 중</div>
+          </div>
+          <div class="sei-ok-dot"></div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-PVD-01">
+          <div class="submenu-item" onclick="openEquipPage('EQ-PVD-01')">📋 설비 현황 보기</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+        <!-- EQ-IMP-01 -->
+        <div class="sidebar-equip-item" id="sei-EQ-IMP-01" onclick="toggleEquipMenu(this,'EQ-IMP-01','ok')">
+          <div class="sei-icon sei-icon-ok">I1</div>
+          <div class="sei-info">
+            <div class="sei-name">EQ-IMP-01</div>
+            <div class="sei-status">정상 운행 중</div>
+          </div>
+          <div class="sei-ok-dot"></div>
+        </div>
+        <div class="equip-submenu" id="sub-EQ-IMP-01">
+          <div class="submenu-item" onclick="openEquipPage('EQ-IMP-01')">📋 설비 현황 보기</div>
+          <div class="submenu-item" onclick="goTimeSeries()">📈 Time-Series</div>
+        </div>
+
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <!-- 최근 이벤트 -->
+      <div class="sidebar-group-title">최근 이벤트</div>
+      <div style="padding:0 10px 16px; display:flex; flex-direction:column; gap:4px;">
+        <div style="font-size:10px; color:var(--text-3); padding:7px 10px; border-radius:6px; background:rgba(214,48,49,0.06); cursor:pointer;" onclick="toggleEquipMenu(document.getElementById('sei-EQ-CVD-01'),'EQ-CVD-01','alert'); goDetail()">
+          <span style="color:var(--accent-red); font-weight:600;">ALERT</span> EQ-CVD-01 CH2<br>
+          <span style="color:var(--text-3);">14:32:17 · H15 드리프트</span>
+        </div>
+        <div style="font-size:10px; color:var(--text-3); padding:7px 10px; border-radius:6px; background:rgba(212,136,0,0.06); cursor:pointer;" onclick="toggleEquipMenu(document.getElementById('sei-EQ-ETCH-02'),'EQ-ETCH-02','warn')">
+          <span style="color:var(--accent-yellow); font-weight:600;">WARN</span> EQ-ETCH-02 CH1<br>
+          <span style="color:var(--text-3);">13:45:02 · T3 범위 초과</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="content">
+
+      <!-- ── OVERVIEW PAGE ── -->
+      <div class="page active" id="page-overview">
+        <div class="page-header">
+          <div class="page-title">설비별 운영 현황</div>
+          <div class="page-sub" id="cur-time">로딩 중...</div>
+        </div>
+
+        <!-- KPI 요약 -->
+        <div class="kpi-row">
+          <div class="kpi-card red">
+            <div class="kpi-label">이상 감지 설비</div>
+            <div class="kpi-value">2</div>
+            <div class="kpi-footer">전체 7개 설비 중</div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">오늘 양품율</div>
+            <div class="kpi-value">97.3%</div>
+            <div class="kpi-footer">목표 96.0% ▲ 초과</div>
+          </div>
+          <div class="kpi-card blue">
+            <div class="kpi-label">처리 웨이퍼 (오늘)</div>
+            <div class="kpi-value">1,284</div>
+            <div class="kpi-footer">어제 대비 +42</div>
+          </div>
+          <div class="kpi-card yellow">
+            <div class="kpi-label">AI 추론 정확도</div>
+            <div class="kpi-value">98.1%</div>
+            <div class="kpi-footer">최근 7일 평균</div>
+          </div>
+        </div>
+
+        <!-- 설비 카드 그리드 -->
+        <div class="equip-grid" id="equip-card-grid">
+          <!-- JS로 렌더링 -->
+        </div>
+
+        <!-- 최근 이상 이벤트 -->
+        <div class="section-card">
+          <div class="section-head">
+            <div class="section-head-title">최근 이상 이벤트</div>
+            <div class="section-head-badge badge-red">2 ACTIVE</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>시각</th><th>설비</th><th>챔버</th><th>이상 센서</th>
+                  <th>AI 판정</th><th>상태</th><th>액션</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="td-mono">14:32:17</td>
+                  <td class="td-mono">EQ-CVD-01</td>
+                  <td class="td-mono">CH2</td>
+                  <td class="td-mono">H15, H3, T3</td>
+                  <td><span class="status-badge sb-alert"><span class="dot2"></span>불량</span></td>
+                  <td><span class="status-badge sb-alert"><span class="dot2"></span>미처리</span></td>
+                  <td><button class="link-btn" onclick="goDetail()">상세 보기 →</button></td>
+                </tr>
+                <tr>
+                  <td class="td-mono">13:45:02</td>
+                  <td class="td-mono">EQ-ETCH-02</td>
+                  <td class="td-mono">CH1</td>
+                  <td class="td-mono">T3, C-flow</td>
+                  <td><span class="status-badge sb-warn"><span class="dot2"></span>경고</span></td>
+                  <td><span class="status-badge sb-warn"><span class="dot2"></span>검토 중</span></td>
+                  <td><button class="link-btn" onclick="goDetail()">상세 보기 →</button></td>
+                </tr>
+                <tr>
+                  <td class="td-mono">11:22:44</td>
+                  <td class="td-mono">EQ-CVD-01</td>
+                  <td class="td-mono">CH1</td>
+                  <td class="td-mono">H2</td>
+                  <td><span class="status-badge sb-ok"><span class="dot2"></span>양품</span></td>
+                  <td><span class="status-badge sb-ok"><span class="dot2"></span>완료</span></td>
+                  <td><button class="link-btn">로그 보기</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 설비 상세 페이지 (정상/이상 공통) ── -->
+      <div class="page" id="page-equip">
+        <div class="detail-header">
+          <button class="back-btn" onclick="goHome(null)">← 홈으로</button>
+          <div style="font-size:18px; font-weight:700;" id="equip-page-title">EQ-CVD-02 현황</div>
+          <div style="margin-left:auto; font-size:11px; color:var(--text-3);" id="equip-page-time">로딩 중...</div>
+        </div>
+
+        <!-- AI 추론 결과 (정상) -->
+        <div class="ai-result-card ai-ok" id="equip-ai-card">
+          <div class="ai-result-top">
+            <div class="ai-verdict-badge good" id="equip-verdict-badge">
+              <div class="ai-verdict-label">AI 판정</div>
+              <div class="ai-verdict-text" id="equip-verdict-text">양 품</div>
+            </div>
+            <div class="ai-result-meta">
+              <h3 id="equip-ai-title">EQ-CVD-02 — 정상 운행 중</h3>
+              <p id="equip-ai-desc">모든 센서값이 학습 데이터 정상 범위(±3σ) 내에 있습니다. 공정이 안정적으로 진행 중입니다.</p>
+              <div class="ai-confidence-row">
+                <span class="ai-confidence-label">AI 신뢰도</span>
+                <div class="ai-confidence-bar-wrap">
+                  <div class="ai-confidence-bar" id="equip-conf-bar" style="width:98.7%; background:linear-gradient(90deg,var(--accent-green),var(--accent-cyan));"></div>
+                </div>
+                <span class="ai-confidence-pct" id="equip-conf-pct" style="color:var(--accent-green);">98.7%</span>
+              </div>
+            </div>
+          </div>
+          <div class="ai-result-stats" id="equip-ai-stats">
+            <!-- JS로 채움 -->
+          </div>
+        </div>
+
+        <!-- 공정 흐름 -->
+        <div class="process-diagram">
+          <div class="process-title" id="equip-proc-title">공정 흐름 — EQ-CVD-02</div>
+          <div class="process-flow" id="equip-proc-flow">
+            <!-- JS로 채움 -->
+          </div>
+        </div>
+
+        <!-- 챔버별 센서 현황 -->
+        <div class="section-card" style="margin-bottom:16px;">
+          <div class="section-head">
+            <div class="section-head-title">챔버별 센서 현황</div>
+            <div class="section-head-badge badge-green" id="equip-chamber-badge">전 챔버 정상</div>
+          </div>
+          <div id="equip-chamber-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; padding:16px;">
+            <!-- JS로 채움 -->
+          </div>
+        </div>
+
+        <!-- 센서 트렌드 (정상 범위 내) -->
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">주요 센서 트렌드</div>
+            </div>
+            <div class="chart-legend" style="padding:8px 16px 4px;">
+              <div class="legend-item"><div class="legend-line" style="background:var(--accent-blue)"></div>현재</div>
+              <div class="legend-item"><div class="legend-line" style="background:rgba(13,158,110,0.4)"></div>학습 정상 범위</div>
+            </div>
+            <div class="chart-container" style="height:160px;">
+              <svg class="sparkline" height="130" id="equip-sensor-chart"></svg>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">오늘 처리 현황</div>
+            </div>
+            <div id="equip-today-stats" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+              <!-- JS로 채움 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 정상 이력 테이블 -->
+        <div class="section-card">
+          <div class="section-head">
+            <div class="section-head-title">최근 판정 이력</div>
+            <div class="section-head-badge badge-green" id="equip-history-badge">모두 양품</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>시각</th><th>웨이퍼 ID</th><th>챔버</th>
+                  <th>AI 판정</th><th>신뢰도</th><th>소요 시간</th>
+                </tr>
+              </thead>
+              <tbody id="equip-history-tbody">
+                <!-- JS로 채움 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── DETAIL PAGE (이상 설비) ── -->
+
+      <div class="page" id="page-detail">
+        <div class="detail-header">
+          <button class="back-btn" onclick="goHome(null)">← 홈으로</button>          <div style="font-size:18px; font-weight:700;">EQ-CVD-01 · CH2 이상 분석</div>
+          <div style="margin-left:auto; font-size:11px; font-family:var(--mono); color:var(--text-3);">WaferID: WFR-2025-04-06-2841</div>
+        </div>
+
+        <!-- AI 추론 결과 카드 -->
+        <div class="ai-result-card">
+          <div class="ai-result-top">
+            <div class="ai-verdict-badge bad">
+              <div class="ai-verdict-label">AI 판정</div>
+              <div class="ai-verdict-text">불 량</div>
+            </div>
+            <div class="ai-result-meta">
+              <h3>EQ-CVD-01 · Chamber 2 — 이상 감지됨</h3>
+              <p>H15 온도 센서 드리프트로 인한 공정 이상. 학습 데이터 정상 범위(±3σ)를 초과했습니다.<br>즉시 점검 및 조치가 필요합니다.</p>
+              <div class="ai-confidence-row">
+                <span class="ai-confidence-label">AI 신뢰도</span>
+                <div class="ai-confidence-bar-wrap">
+                  <div class="ai-confidence-bar" style="width:94.2%"></div>
+                </div>
+                <span class="ai-confidence-pct">94.2%</span>
+              </div>
+            </div>
+            <button class="btn-ghost" onclick="showToast('엔지니어에게 알림을 전송했습니다.')">알림 전송</button>
+          </div>
+          <div class="ai-result-stats">
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">이상 감지 시각</div>
+              <div class="ai-stat-value">14:32:17</div>
+            </div>
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">최대 편차 센서</div>
+              <div class="ai-stat-value danger">H15 (+12.4%)</div>
+            </div>
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">클러스터 이탈 거리</div>
+              <div class="ai-stat-value danger">3.8σ</div>
+            </div>
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">이상 관련 센서 수</div>
+              <div class="ai-stat-value warn">3개</div>
+            </div>
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">웨이퍼 ID</div>
+              <div class="ai-stat-value" style="font-size:12px;">WFR-2025-04-06-2841</div>
+            </div>
+            <div class="ai-stat-item">
+              <div class="ai-stat-label">조치 상태</div>
+              <div class="ai-stat-value danger">미처리</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 공정 도식 -->
+        <div class="process-diagram">
+          <div class="process-title">공정 흐름 — EQ-CVD-01</div>
+          <div class="process-flow">
+            <div class="proc-step">
+              <div class="proc-node normal" title="Load">LOAD</div>
+              <div class="proc-label">로드</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node normal">PRE-<br>HEAT</div>
+              <div class="proc-label">예열</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node warn" onclick="highlightStep(this)">GAS<br>FLOW</div>
+              <div class="proc-label">가스투입</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node alert" onclick="highlightStep(this)">CVD<br>CH2</div>
+              <div class="proc-label">증착 ⚠️</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node normal">COOL<br>DOWN</div>
+              <div class="proc-label">냉각</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node normal">UNLOAD</div>
+              <div class="proc-label">언로드</div>
+            </div>
+            <div class="proc-arrow"></div>
+            <div class="proc-step">
+              <div class="proc-node normal">QC<br>CHECK</div>
+              <div class="proc-label">검사</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- 히트맵 -->
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">센서 기여도 히트맵</div>
+              <div class="section-head-badge badge-red">CH2 이상</div>
+            </div>
+            <div style="padding:10px 16px; font-size:10px; font-family:var(--mono); color:var(--text-3);">
+              셀 클릭 시 해당 센서 상세 그래프 표시
+            </div>
+            <div class="heatmap-grid" id="heatmap"></div>
+            <div style="padding:8px 16px 16px; display:flex; gap:16px; align-items:center;">
+              <span style="font-size:10px; font-family:var(--mono); color:var(--text-3);">기여도:</span>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <div style="width:12px;height:12px;border-radius:2px;background:rgba(16,185,129,0.3)"></div>
+                <span style="font-size:9px; font-family:var(--mono); color:var(--text-3);">낮음</span>
+              </div>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <div style="width:12px;height:12px;border-radius:2px;background:rgba(245,158,11,0.4)"></div>
+                <span style="font-size:9px; font-family:var(--mono); color:var(--text-3);">보통</span>
+              </div>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <div style="width:12px;height:12px;border-radius:2px;background:rgba(239,68,68,0.85)"></div>
+                <span style="font-size:9px; font-family:var(--mono); color:var(--text-3);">높음 (불량 원인)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 센서 기여도 순위 -->
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">이상 기여 센서 순위</div>
+            </div>
+            <div class="sensor-list" id="sensor-rank-list">
+              <!-- filled by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 센서 그래프 -->
+        <div class="section-card" style="margin-bottom:16px;">
+          <div class="section-head">
+            <div class="section-head-title">센서 데이터 — <span id="selected-sensor-label">H15 (선택됨)</span></div>
+            <div style="margin-left:auto; display:flex; gap:8px;">
+              <button class="link-btn" onclick="goTimeSeries()">상세 분석 →</button>
+            </div>
+          </div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-line" style="background:var(--accent-red)"></div>현재 배치</div>
+            <div class="legend-item"><div class="legend-line" style="background:var(--accent-blue); opacity:0.6"></div>Reference Wafer</div>
+            <div class="legend-item"><div class="legend-line" style="background:var(--accent-green); opacity:0.5; border-top:1px dashed var(--accent-green)"></div>학습 데이터 범위</div>
+          </div>
+          <div class="chart-container" style="height:180px;">
+            <svg class="sparkline" height="150" id="sensor-chart"></svg>
+          </div>
+        </div>
+
+        <!-- XAI + 점검 포인트 -->
+        <div class="two-col">
+          <div class="xai-panel">
+            <div class="xai-tab-bar">
+              <div class="xai-tab active" onclick="switchXAI(this,'cluster')">클러스터 분석</div>
+              <div class="xai-tab" onclick="switchXAI(this,'contrib')">센서 기여도</div>
+            </div>
+            <div class="xai-content">
+              <div id="xai-cluster">
+                <div style="font-size:11px; font-family:var(--mono); color:var(--text-3); margin-bottom:10px;">
+                  현재 웨이퍼(●)가 정상 클러스터에서 이탈했습니다
+                </div>
+                <div class="cluster-viz">
+                  <canvas id="clusterCanvas" width="280" height="180"></canvas>
+                </div>
+                <div style="display:flex; gap:12px; margin-top:10px;">
+                  <div class="legend-item"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent-blue);margin-right:4px;"></span>정상 클러스터</div>
+                  <div class="legend-item"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent-red);margin-right:4px;"></span>이상 (현재 웨이퍼)</div>
+                </div>
+              </div>
+              <div id="xai-contrib" style="display:none;">
+                <div style="font-size:11px; font-family:var(--mono); color:var(--text-3); margin-bottom:12px;">각 공정 단계별 센서 기여도</div>
+                <div id="contrib-bars"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 점검 포인트 -->
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">우선 점검 포인트</div>
+              <div class="section-head-badge badge-red">즉시 조치 필요</div>
+            </div>
+            <div style="padding:12px;">
+              <div class="check-list">
+                <div class="check-item priority-high">
+                  <div class="check-num">1</div>
+                  <div class="check-body">
+                    <div class="check-title">H15 센서 물리 점검</div>
+                    <div class="check-desc">CVD CH2 히터 온도 센서 드리프트 감지. 기준값 대비 +12.4% 편차</div>
+                  </div>
+                  <div class="priority-tag pt-high">즉시</div>
+                </div>
+                <div class="check-item priority-high">
+                  <div class="check-num">2</div>
+                  <div class="check-body">
+                    <div class="check-title">Gas Flow Rate 밸브 점검</div>
+                    <div class="check-desc">H3 센서와 연관된 가스 유량 불안정. C-flow 제어 밸브 마모 의심</div>
+                  </div>
+                  <div class="priority-tag pt-high">즉시</div>
+                </div>
+                <div class="check-item priority-med">
+                  <div class="check-num">3</div>
+                  <div class="check-body">
+                    <div class="check-title">T3 열전쌍 캘리브레이션</div>
+                    <div class="check-desc">온도 분포 이상. 마지막 교정 42일 경과 (주기: 30일)</div>
+                  </div>
+                  <div class="priority-tag pt-med">금일 내</div>
+                </div>
+                <div class="check-item priority-low">
+                  <div class="check-num">4</div>
+                  <div class="check-body">
+                    <div class="check-title">Chamber 청소 스케줄 확인</div>
+                    <div class="check-desc">잔류 파티클 증가 가능성. 예방 클리닝 권고</div>
+                  </div>
+                  <div class="priority-tag pt-low">주간 계획</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 재학습 제안 배너 -->
+        <div class="retrain-banner">
+          <div style="font-size:24px;">🤖</div>
+          <div class="retrain-text">
+            <h4>재학습 제안 감지됨</h4>
+            <p>H15 센서 드리프트 패턴이 학습 데이터 범위를 이탈했습니다. 파라미터 조정 후 재학습을 권장합니다.</p>
+          </div>
+          <button class="btn-primary" onclick="openModal()">파라미터 조정 &amp; 재학습 →</button>
+        </div>
+      </div>
+
+      <!-- ── TIME SERIES PAGE ── -->
+      <div class="page" id="page-timeseries">
+        <div class="page-header">
+          <div class="page-title">Time-Series 분석</div>
+          <div class="page-sub">학습 데이터 기준 이상 센서 비교 분석</div>
+        </div>
+        <div class="ts-controls">
+          <select class="ts-select" id="ts-equip">
+            <option>EQ-CVD-01</option>
+            <option>EQ-CVD-02</option>
+            <option>EQ-ETCH-01</option>
+            <option>EQ-ETCH-02</option>
+          </select>
+          <select class="ts-select" id="ts-chamber">
+            <option>CH2</option>
+            <option>CH1</option>
+          </select>
+          <select class="ts-select" id="ts-sensor" onchange="drawTSCharts()">
+            <option value="H15">H15 (온도)</option>
+            <option value="H3">H3 (온도)</option>
+            <option value="T3">T3 (열전쌍)</option>
+            <option value="C-flow">C-flow (유량)</option>
+          </select>
+          <div style="display:flex; gap:4px;">
+            <button class="range-btn" onclick="setRange(this,'1H')">1H</button>
+            <button class="range-btn active" onclick="setRange(this,'6H')">6H</button>
+            <button class="range-btn" onclick="setRange(this,'24H')">24H</button>
+            <button class="range-btn" onclick="setRange(this,'7D')">7D</button>
+          </div>
+          <button class="btn-ghost" style="margin-left:auto;" onclick="showToast('리포트가 생성되었습니다.')">리포트 내보내기</button>
+        </div>
+
+        <!-- 비교 설명 배너 -->
+        <div style="background:rgba(0,119,204,0.06); border:1px solid rgba(0,119,204,0.2); border-radius:8px; padding:12px 18px; margin-bottom:16px; display:flex; gap:24px; align-items:center; flex-wrap:wrap;">
+          <div style="font-size:12px; font-weight:600; color:var(--accent-blue);">📊 3중 비교 분석 모드</div>
+          <div style="display:flex; gap:20px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <div style="width:24px; height:3px; background:var(--accent-red); border-radius:2px;"></div>
+              현재 배치 센서값
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <svg width="24" height="3"><line x1="0" y1="1.5" x2="24" y2="1.5" stroke="#0077cc" stroke-width="2" stroke-dasharray="5,3"/></svg>
+              Reference Wafer 기준값
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <div style="width:24px; height:10px; background:rgba(13,158,110,0.15); border:1px dashed rgba(13,158,110,0.4); border-radius:2px;"></div>
+              학습 데이터 정상 범위 (±3σ)
+            </div>
+          </div>
+        </div>
+
+        <!-- 메인 비교 차트 -->
+        <div class="section-card" style="margin-bottom:16px;">
+          <div class="section-head">
+            <div class="section-head-title" id="ts-main-title">H15 센서 — 학습 데이터 기준 비교</div>
+            <div id="ts-anomaly-tag" style="margin-left:auto;">
+              <span class="status-badge sb-alert"><span class="dot2"></span>학습 범위 이탈 감지</span>
+            </div>
+          </div>
+          <!-- 축 라벨 -->
+          <div style="padding:12px 16px 0; display:flex; justify-content:space-between; font-size:10px; color:var(--text-3);">
+            <span>센서값 (°C)</span>
+            <span id="ts-deviation-label" style="color:var(--accent-red); font-weight:600;">현재 편차: +12.4% (기준 초과)</span>
+          </div>
+          <div class="chart-container" style="height:280px;">
+            <svg class="sparkline" height="250" id="ts-main-chart"></svg>
+          </div>
+          <!-- 범례 -->
+          <div style="padding:0 16px 14px; display:flex; gap:20px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:12px; margin-top:4px;">
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <div style="width:20px; height:2px; background:var(--accent-red);"></div> 현재 배치
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <svg width="20" height="4"><line x1="0" y1="2" x2="20" y2="2" stroke="#0077cc" stroke-width="2" stroke-dasharray="4,2"/></svg> Reference Wafer
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-2);">
+              <div style="width:20px; height:10px; background:rgba(13,158,110,0.15); border:1px dashed rgba(13,158,110,0.5); border-radius:2px;"></div> 학습 정상 범위 ±3σ
+            </div>
+            <div style="margin-left:auto; font-size:11px; color:var(--text-3);">
+              WaferID: WFR-2025-04-06-2841 &nbsp;|&nbsp; EQ-CVD-01 · CH2
+            </div>
+          </div>
+        </div>
+
+        <!-- Reference Wafer 상세 비교 -->
+        <div class="section-card" style="margin-bottom:16px;">
+          <div class="section-head">
+            <div class="section-head-title">Reference Wafer 직접 비교</div>
+            <div class="section-head-badge badge-blue">정상 기준 WFR-REF-0042</div>
+          </div>
+          <div style="padding:14px 16px; display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+            <div style="text-align:center; padding:12px; background:var(--bg-2); border-radius:8px;">
+              <div style="font-size:10px; color:var(--text-3); margin-bottom:6px;">현재 최대값</div>
+              <div style="font-size:22px; font-weight:700; color:var(--accent-red);">423.4°C</div>
+              <div style="font-size:10px; color:var(--text-3); margin-top:3px;">Reference: 381.2°C</div>
+            </div>
+            <div style="text-align:center; padding:12px; background:var(--bg-2); border-radius:8px;">
+              <div style="font-size:10px; color:var(--text-3); margin-bottom:6px;">현재 평균값</div>
+              <div style="font-size:22px; font-weight:700; color:var(--accent-orange);">398.7°C</div>
+              <div style="font-size:10px; color:var(--text-3); margin-top:3px;">Reference: 376.8°C</div>
+            </div>
+            <div style="text-align:center; padding:12px; background:var(--bg-2); border-radius:8px;">
+              <div style="font-size:10px; color:var(--text-3); margin-bottom:6px;">학습 범위 상한</div>
+              <div style="font-size:22px; font-weight:700; color:var(--accent-green);">399.0°C</div>
+              <div style="font-size:10px; color:var(--text-3); margin-top:3px;">+3σ 기준</div>
+            </div>
+            <div style="text-align:center; padding:12px; background:rgba(214,48,49,0.06); border-radius:8px; border:1px solid rgba(214,48,49,0.2);">
+              <div style="font-size:10px; color:var(--text-3); margin-bottom:6px;">이탈 정도</div>
+              <div style="font-size:22px; font-weight:700; color:var(--accent-red);">+3.8σ</div>
+              <div style="font-size:10px; color:var(--accent-red); margin-top:3px;">⚠ 범위 초과</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 연관 센서 분석 -->
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">H3 센서 — 연관 분석</div>
+              <span class="status-badge sb-warn" style="margin-left:auto;"><span class="dot2"></span>경계</span>
+            </div>
+            <div class="chart-container" style="height:160px;">
+              <svg class="sparkline" height="130" id="ts-h3-chart"></svg>
+            </div>
+            <div style="padding:0 16px 12px; font-size:11px; color:var(--text-3);">
+              H15와 상관계수 0.82 · 4분 지연 반응
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-head-title">T3 센서 — 연관 분석</div>
+              <span class="status-badge sb-warn" style="margin-left:auto;"><span class="dot2"></span>경계</span>
+            </div>
+            <div class="chart-container" style="height:160px;">
+              <svg class="sparkline" height="130" id="ts-t3-chart"></svg>
+            </div>
+            <div style="padding:0 16px 12px; font-size:11px; color:var(--text-3);">
+              T3와 상관계수 0.71 · 2분 지연 반응
+            </div>
+          </div>
+        </div>
+
+        <!-- 이상 구간 요약 -->
+        <div class="section-card">
+          <div class="section-head">
+            <div class="section-head-title">학습 데이터 기준 이상 구간 요약</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>시간대</th><th>센서</th><th>측정값</th>
+                  <th>Reference값</th><th>학습 상한 (±3σ)</th><th>편차</th><th>이상도</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="td-mono">14:28~14:32</td>
+                  <td class="td-mono">H15</td>
+                  <td class="td-mono">423.4°C</td>
+                  <td class="td-mono">376.8°C</td>
+                  <td class="td-mono">399.0°C</td>
+                  <td class="td-mono" style="color:var(--accent-red);">+12.4%</td>
+                  <td><span class="status-badge sb-alert"><span class="dot2"></span>HIGH</span></td>
+                </tr>
+                <tr>
+                  <td class="td-mono">14:29~14:33</td>
+                  <td class="td-mono">H3</td>
+                  <td class="td-mono">312.1°C</td>
+                  <td class="td-mono">298.5°C</td>
+                  <td class="td-mono">315.0°C</td>
+                  <td class="td-mono" style="color:var(--accent-yellow);">+4.6%</td>
+                  <td><span class="status-badge sb-warn"><span class="dot2"></span>MED</span></td>
+                </tr>
+                <tr>
+                  <td class="td-mono">14:30~14:34</td>
+                  <td class="td-mono">T3</td>
+                  <td class="td-mono">287.9°C</td>
+                  <td class="td-mono">275.0°C</td>
+                  <td class="td-mono">290.5°C</td>
+                  <td class="td-mono" style="color:var(--accent-yellow);">+4.7%</td>
+                  <td><span class="status-badge sb-warn"><span class="dot2"></span>MED</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+</div><!-- /app -->
+
+<!-- RETRAIN MODAL -->
+<div class="modal-overlay" id="retrain-modal">
+  <div class="modal-box">
+    <div class="modal-title">파라미터 조정 & 재학습 제안</div>
+    <div class="modal-sub">H15 센서 드리프트 감지 → 모델 파라미터를 조정하여 재학습을 진행합니다</div>
+    <div class="modal-params">
+      <div class="param-row">
+        <div class="param-label">학습률 (Learning Rate)</div>
+        <input class="param-input" value="0.001" type="text">
+      </div>
+      <div class="param-row">
+        <div class="param-label">배치 크기</div>
+        <input class="param-input" value="64" type="text">
+      </div>
+      <div class="param-row">
+        <div class="param-label">이상 탐지 임계값</div>
+        <input class="param-input" value="0.85" type="text">
+      </div>
+      <div class="param-row">
+        <div class="param-label">학습 에폭</div>
+        <input class="param-input" value="50" type="text">
+      </div>
+      <div class="param-row">
+        <div class="param-label">신규 센서 추가</div>
+        <input class="param-input" value="H15-drift, H15-delta" type="text">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal()">취소</button>
+      <button class="btn-primary" onclick="submitRetrain()">재학습 제출 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ──────────────────────────────────────────
+// UTILS
+// ──────────────────────────────────────────
+function showToast(msg, dur=3000){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+function doLogin(){
+  document.getElementById('login-screen').style.opacity='0';
+  document.getElementById('login-screen').style.transition='opacity 0.4s';
+  setTimeout(()=>{
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').classList.add('active');
+    init();
+  },400);
+}
+
+// ──────────────────────────────────────────
+// NAVIGATION
+// ──────────────────────────────────────────
+function switchPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(id==='timeseries') setTimeout(drawTSCharts, 50);
+}
+
+function goHome(sidebarEl){
+  switchPage('overview');
+  document.querySelectorAll('.sidebar-menu-item').forEach(m=>m.classList.remove('active'));
+  document.querySelectorAll('.sidebar-equip-item').forEach(m=>m.classList.remove('active','open'));
+  document.querySelectorAll('.equip-submenu').forEach(s=>s.classList.remove('open'));
+  document.getElementById('menu-home').classList.add('active');
+}
+
+function goDetail(){
+  switchPage('detail');
+}
+
+function goTimeSeries(){
+  switchPage('timeseries');
+}
+
+let currentOpenEquip = null;
+
+function toggleEquipMenu(el, name, status){
+  const submenu = document.getElementById('sub-'+name);
+  if(!submenu) return;
+
+  const isOpen = submenu.classList.contains('open');
+
+  // 다른 열린 서브메뉴 닫기
+  document.querySelectorAll('.equip-submenu').forEach(s=>s.classList.remove('open'));
+  document.querySelectorAll('.sidebar-equip-item').forEach(i=>i.classList.remove('active','open'));
+  document.querySelectorAll('.sidebar-menu-item').forEach(m=>m.classList.remove('active'));
+
+  if(!isOpen){
+    submenu.classList.add('open');
+    el.classList.add('active','open');
+    currentOpenEquip = name;
+  } else {
+    currentOpenEquip = null;
+  }
+}
+
+// 설비별 상세 데이터
+const equipDetail = {
+  'EQ-CVD-01': { status:'alert', yield:93.1, wafers:184, ai:94.2, chambers:['CH1','CH2'], chamberStatus:['ok','alert'], lastWafer:'WFR-2025-04-06-2841' },
+  'EQ-CVD-02': { status:'ok',    yield:98.4, wafers:201, ai:98.7, chambers:['CH1','CH2'], chamberStatus:['ok','ok'],    lastWafer:'WFR-2025-04-06-2812' },
+  'EQ-ETCH-01':{ status:'ok',    yield:97.8, wafers:176, ai:97.9, chambers:['CH1','CH2','CH3'], chamberStatus:['ok','ok','ok'], lastWafer:'WFR-2025-04-06-2799' },
+  'EQ-ETCH-02':{ status:'warn',  yield:95.2, wafers:168, ai:96.1, chambers:['CH1','CH2'], chamberStatus:['warn','ok'],  lastWafer:'WFR-2025-04-06-2788' },
+  'EQ-CMP-01': { status:'ok',    yield:99.1, wafers:220, ai:99.0, chambers:['CH1'],        chamberStatus:['ok'],         lastWafer:'WFR-2025-04-06-2831' },
+  'EQ-PVD-01': { status:'ok',    yield:98.6, wafers:193, ai:98.3, chambers:['CH1','CH2'], chamberStatus:['ok','ok'],    lastWafer:'WFR-2025-04-06-2820' },
+  'EQ-IMP-01': { status:'ok',    yield:97.3, wafers:142, ai:97.8, chambers:['CH1'],        chamberStatus:['ok'],         lastWafer:'WFR-2025-04-06-2808' },
+};
+
+function openEquipPage(name) {
+  const d = equipDetail[name];
+  if(!d) return;
+
+  // 이상/경고 → 기존 detail 페이지
+  if(d.status === 'alert' || d.status === 'warn') { goDetail(); return; }
+
+  switchPage('equip');
+
+  document.getElementById('equip-page-title').textContent = name + ' 현황';
+  document.getElementById('equip-page-time').textContent =
+    new Date().toLocaleString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) + ' 기준';
+
+  // AI 카드 — 정상
+  document.getElementById('equip-ai-card').className = 'ai-result-card ai-ok';
+  document.getElementById('equip-verdict-badge').className = 'ai-verdict-badge good';
+  document.getElementById('equip-verdict-text').textContent = '양  품';
+  document.getElementById('equip-ai-title').textContent = name + ' — 정상 운행 중';
+  document.getElementById('equip-ai-desc').textContent = '모든 센서값이 학습 데이터 정상 범위(±3σ) 내에 있습니다. 공정이 안정적으로 진행 중입니다.';
+  const cb = document.getElementById('equip-conf-bar');
+  cb.style.width = d.ai+'%';
+  cb.style.background = 'linear-gradient(90deg,var(--accent-green),var(--accent-cyan))';
+  const cp = document.getElementById('equip-conf-pct');
+  cp.textContent = d.ai+'%'; cp.style.color = 'var(--accent-green)';
+
+  document.getElementById('equip-ai-stats').innerHTML = `
+    <div class="ai-stat-item"><div class="ai-stat-label">오늘 양품율</div><div class="ai-stat-value ok">${d.yield}%</div></div>
+    <div class="ai-stat-item"><div class="ai-stat-label">처리 웨이퍼</div><div class="ai-stat-value">${d.wafers}매</div></div>
+    <div class="ai-stat-item"><div class="ai-stat-label">AI 신뢰도</div><div class="ai-stat-value ok">${d.ai}%</div></div>
+    <div class="ai-stat-item"><div class="ai-stat-label">챔버 수</div><div class="ai-stat-value">${d.chambers.length}개</div></div>
+    <div class="ai-stat-item"><div class="ai-stat-label">최근 웨이퍼</div><div class="ai-stat-value" style="font-size:11px;">${d.lastWafer}</div></div>
+    <div class="ai-stat-item"><div class="ai-stat-label">조치 상태</div><div class="ai-stat-value ok">정상</div></div>
+  `;
+
+  // 공정 흐름
+  document.getElementById('equip-proc-title').textContent = '공정 흐름 — ' + name;
+  const stepNames  = ['LOAD','PRE\nHEAT','GAS\nFLOW','공정\nCH','COOL\nDOWN','UNLOAD','QC\nCHECK'];
+  const stepLabels = ['로드','예열','가스','공정','냉각','언로드','검사'];
+  document.getElementById('equip-proc-flow').innerHTML = stepNames.map((s,i)=>`
+    <div class="proc-step">
+      <div class="proc-node normal">${s.replace('\n','<br>')}</div>
+      <div class="proc-label">${stepLabels[i]}</div>
+    </div>${i<stepNames.length-1?'<div class="proc-arrow"></div>':''}
+  `).join('');
+
+  // 챔버 그리드
+  document.getElementById('equip-chamber-grid').innerHTML = d.chambers.map((ch,i)=>{
+    const st = d.chamberStatus[i];
+    const col = st==='ok'?'var(--accent-green)':'var(--accent-yellow)';
+    const bg  = st==='ok'?'rgba(13,158,110,0.07)':'rgba(212,136,0,0.07)';
+    const lbl = st==='ok'?'정상':'주의';
+    const sensors = ['H1','H2','T1','T2','P1','RF'].map(s=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px;">
+        <span style="color:var(--text-2);">${s}</span>
+        <span style="color:${col};font-weight:600;">${lbl}</span>
+      </div>`).join('');
+    return `<div style="background:${bg};border:1px solid ${col};border-radius:8px;padding:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:700;">${ch}</span>
+        <span style="font-size:11px;color:${col};font-weight:600;">${lbl}</span>
+      </div>${sensors}</div>`;
+  }).join('');
+
+  // 오늘 처리 현황
+  const goodCnt = Math.round(d.wafers*d.yield/100);
+  document.getElementById('equip-today-stats').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-3);border-radius:8px;">
+      <span style="font-size:12px;color:var(--text-2);">총 처리 웨이퍼</span>
+      <span style="font-size:18px;font-weight:700;color:var(--accent-blue);">${d.wafers}매</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-3);border-radius:8px;">
+      <span style="font-size:12px;color:var(--text-2);">양품</span>
+      <span style="font-size:18px;font-weight:700;color:var(--accent-green);">${goodCnt}매</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-3);border-radius:8px;">
+      <span style="font-size:12px;color:var(--text-2);">불량</span>
+      <span style="font-size:18px;font-weight:700;color:var(--text-3);">${d.wafers-goodCnt}매</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(13,158,110,0.08);border:1px solid rgba(13,158,110,0.2);border-radius:8px;">
+      <span style="font-size:12px;color:var(--text-2);">양품율</span>
+      <span style="font-size:20px;font-weight:800;color:var(--accent-green);">${d.yield}%</span>
+    </div>
+  `;
+
+  // 이력 테이블
+  const base = parseInt(d.lastWafer.match(/\d+$/)[0]);
+  const times = ['14:35','14:28','14:21','14:14','14:07','14:00','13:53'];
+  document.getElementById('equip-history-tbody').innerHTML = times.map((t,i)=>`
+    <tr>
+      <td class="td-mono">${t}:${String(Math.floor(Math.random()*60)).padStart(2,'0')}</td>
+      <td class="td-mono" style="font-size:10px;">${d.lastWafer.replace(/\d+$/,String(base-i*7))}</td>
+      <td class="td-mono">${d.chambers[i%d.chambers.length]}</td>
+      <td><span class="status-badge sb-ok"><span class="dot2"></span>양품</span></td>
+      <td class="td-mono">${(d.ai+(Math.random()-.5)*.4).toFixed(1)}%</td>
+      <td class="td-mono">${Math.floor(Math.random()*3+2)}분 ${Math.floor(Math.random()*60)}초</td>
+    </tr>`).join('');
+
+  // 센서 차트
+  setTimeout(()=>{
+    const svg = document.getElementById('equip-sensor-chart');
+    if(!svg) return;
+    const W=svg.clientWidth||400, H=130, N=50;
+    const pts=genNoise(380,N,5);
+    const hi=pts.map(p=>[p[0],p[1]+18]);
+    const lo=pts.map(p=>[p[0],p[1]-18]);
+    svg.innerHTML=`
+      <path d="${makePath(hi,W,H,20)} L${W-20},${H-20} L20,${H-20} Z" fill="rgba(13,158,110,0.07)"/>
+      <path d="${makePath(hi,W,H,20)}" fill="none" stroke="rgba(13,158,110,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+      <path d="${makePath(lo,W,H,20)}" fill="none" stroke="rgba(13,158,110,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+      <path d="${makePath(pts,W,H,20)}" fill="none" stroke="var(--accent-blue)" stroke-width="2" stroke-linecap="round"/>
+      <text x="20" y="${H-4}" font-size="9" fill="var(--text-3)" font-family="Pretendard">-1H</text>
+      <text x="${W-30}" y="${H-4}" font-size="9" fill="var(--text-3)" font-family="Pretendard">현재</text>`;
+  },50);
+}
+
+// 기존 호환
+function selectEquipSidebar(el, name){ toggleEquipMenu(el, name, 'ok'); }
+function selectEquip(el, name){ toggleEquipMenu(el, name, 'ok'); }
+
+function highlightStep(el){
+  showToast(el.innerText.trim()+' 단계: 이상 원인 분석 중...');
+}
+
+function setRange(btn, r){
+  document.querySelectorAll('.range-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  showToast(r+' 범위로 변경되었습니다');
+  drawTSCharts();
+}
+
+function switchXAI(tab, view){
+  document.querySelectorAll('.xai-tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  document.getElementById('xai-cluster').style.display = view==='cluster'?'block':'none';
+  document.getElementById('xai-contrib').style.display = view==='contrib'?'block':'none';
+}
+
+function openModal(){ document.getElementById('retrain-modal').classList.add('open'); }
+function closeModal(){ document.getElementById('retrain-modal').classList.remove('open'); }
+function submitRetrain(){
+  closeModal();
+  showToast('✅ 재학습 작업이 ML 파이프라인에 제출되었습니다.', 4000);
+}
+
+// ──────────────────────────────────────────
+// CLOCK
+// ──────────────────────────────────────────
+function updateClock(){
+  const el=document.getElementById('cur-time');
+  if(el) el.textContent = new Date().toLocaleString('ko-KR',{
+    year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false
+  });
+}
+
+// ──────────────────────────────────────────
+// EQUIP CARDS
+// ──────────────────────────────────────────
+const equipData = [
+  { id:'EQ-CVD-01', type:'CVD', abbr:'C1', status:'alert', yield:93.1, wafers:184, ai:94.2,
+    chambers:[{name:'CH1',status:'ok'},{name:'CH2',status:'alert'}],
+    lastEvent:'H15 드리프트 감지', lastTime:'14:32' },
+  { id:'EQ-CVD-02', type:'CVD', abbr:'C2', status:'ok', yield:98.4, wafers:201, ai:98.7,
+    chambers:[{name:'CH1',status:'ok'},{name:'CH2',status:'ok'}],
+    lastEvent:'정상 운행', lastTime:'14:35' },
+  { id:'EQ-ETCH-01', type:'ETCH', abbr:'E1', status:'ok', yield:97.8, wafers:176, ai:97.9,
+    chambers:[{name:'CH1',status:'ok'},{name:'CH2',status:'ok'},{name:'CH3',status:'ok'}],
+    lastEvent:'정상 운행', lastTime:'14:35' },
+  { id:'EQ-ETCH-02', type:'ETCH', abbr:'E2', status:'warn', yield:95.2, wafers:168, ai:96.1,
+    chambers:[{name:'CH1',status:'warn'},{name:'CH2',status:'ok'}],
+    lastEvent:'T3 범위 경계', lastTime:'13:45' },
+  { id:'EQ-CMP-01', type:'CMP', abbr:'P1', status:'ok', yield:99.1, wafers:220, ai:99.0,
+    chambers:[{name:'CH1',status:'ok'}],
+    lastEvent:'정상 운행', lastTime:'14:35' },
+  { id:'EQ-PVD-01', type:'PVD', abbr:'V1', status:'ok', yield:98.6, wafers:193, ai:98.3,
+    chambers:[{name:'CH1',status:'ok'},{name:'CH2',status:'ok'}],
+    lastEvent:'정상 운행', lastTime:'14:34' },
+  { id:'EQ-IMP-01', type:'IMP', abbr:'I1', status:'ok', yield:97.3, wafers:142, ai:97.8,
+    chambers:[{name:'CH1',status:'ok'}],
+    lastEvent:'정상 운행', lastTime:'14:33' },
+];
+
+function drawEquipCards(){
+  const grid = document.getElementById('equip-card-grid');
+  if(!grid) return;
+  grid.innerHTML = equipData.map(eq => {
+    const cardCls = eq.status==='alert'?'card-alert': eq.status==='warn'?'card-warn':'';
+    const iconCls = eq.status==='alert'?'icon-alert': eq.status==='warn'?'icon-warn':'icon-ok';
+    const dotCls  = eq.status==='alert'?'dot-alert': eq.status==='warn'?'dot-warn':'dot-ok';
+    const yieldCls= eq.yield<95?'bad': eq.yield<97?'warn':'ok';
+    const barColor= eq.yield<95?'var(--accent-red)': eq.yield<97?'var(--accent-yellow)':'var(--accent-green)';
+    const statusLabel = eq.status==='alert'?'이상 감지': eq.status==='warn'?'경고':'정상';
+    const chambers = eq.chambers.map(ch=>`<span class="chamber-chip ch-${ch.status}">${ch.name}</span>`).join('');
+    const actionBtn = (eq.status==='alert'||eq.status==='warn')
+      ? `<button class="view-detail-btn" onclick="goDetail()">상세 분석 →</button>`
+      : `<button class="view-detail-btn" onclick="openEquipPage('${eq.id}')">현황 보기 →</button>`;
+    return `
+      <div class="equip-card ${cardCls}" onclick="">
+        <div class="equip-card-header">
+          <div class="equip-card-icon ${iconCls}">${eq.abbr}</div>
+          <div class="equip-card-title">
+            <div class="ename">${eq.id}</div>
+            <div class="etype">${eq.type} 공정 설비</div>
+          </div>
+          <div class="equip-card-status-dot ${dotCls}"></div>
+        </div>
+        <div class="equip-card-body">
+          <div class="equip-stat-row">
+            <div class="equip-stat">
+              <div class="stat-label">양품율</div>
+              <div class="stat-val ${yieldCls}">${eq.yield}%</div>
+            </div>
+            <div class="equip-stat">
+              <div class="stat-label">처리 웨이퍼</div>
+              <div class="stat-val ok">${eq.wafers}매</div>
+            </div>
+            <div class="equip-stat">
+              <div class="stat-label">AI 정확도</div>
+              <div class="stat-val ok">${eq.ai}%</div>
+            </div>
+          </div>
+          <div class="equip-mini-bar">
+            <div class="bar-label"><span>양품율 추이</span><span>${eq.yield}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${eq.yield}%;background:${barColor};"></div></div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--text-3);margin-bottom:5px;">챔버 상태</div>
+            <div class="equip-chambers">${chambers}</div>
+          </div>
+        </div>
+        <div class="equip-card-footer">
+          <span>최근: ${eq.lastEvent} <span style="color:var(--text-3);">· ${eq.lastTime}</span></span>
+          ${actionBtn}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ──────────────────────────────────────────
+// SPARKLINE helper
+// ──────────────────────────────────────────
+function makePath(pts, w, h, pad=16){
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs);
+  const minY=Math.min(...ys),maxY=Math.max(...ys);
+  const rx=v=>pad+(v-minX)/(maxX-minX||1)*(w-pad*2);
+  const ry=v=>(h-pad)-(v-minY)/(maxY-minY||1)*(h-pad*2);
+  return pts.map((p,i)=>(i===0?'M':'L')+rx(p[0]).toFixed(1)+','+ry(p[1]).toFixed(1)).join(' ');
+}
+
+function genNoise(base, n, amp, trend=0){
+  return Array.from({length:n},(_,i)=>[i, base + trend*i + (Math.random()-0.5)*amp*2]);
+}
+
+// ──────────────────────────────────────────
+// PERF CHART (overview)
+// ──────────────────────────────────────────
+function drawPerfChart(){
+  const svg=document.getElementById('perf-chart');
+  if(!svg) return;
+  const W=svg.clientWidth||400, H=140;
+  const pts=[[0,96.2],[1,97.0],[2,96.8],[3,97.5],[4,97.1],[5,98.0],[6,98.1]];
+  const path=makePath(pts,W,H,24);
+  svg.innerHTML=`
+    <defs>
+      <linearGradient id="gf1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="${path} L${(400-24).toFixed(0)},${(H-16)} L24,${(H-16)} Z" fill="url(#gf1)"/>
+    <path d="${path}" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round"/>
+    ${pts.map(p=>{
+      const rx=v=>24+(v-0)/6*(W-48);
+      const ry=v=>(H-24)-(v-96)/(98.5-96)*(H-48);
+      return `<circle cx="${rx(p[0]).toFixed(1)}" cy="${ry(p[1]).toFixed(1)}" r="3" fill="#0ea5e9"/>`;
+    }).join('')}
+    <text x="24" y="${H-4}" font-size="9" fill="#546778" font-family="monospace">D-6</text>
+    <text x="${(W-30).toFixed(0)}" y="${H-4}" font-size="9" fill="#546778" font-family="monospace">오늘</text>
+  `;
+}
+
+// ──────────────────────────────────────────
+// HEATMAP
+// ──────────────────────────────────────────
+const heatData=[
+  {name:'H2', level:1},{name:'H3', level:3},{name:'H4', level:1},{name:'H5', level:0},
+  {name:'H6', level:1},{name:'H7', level:2},{name:'H8', level:0},{name:'H9', level:1},
+  {name:'H10',level:2},{name:'H11',level:1},{name:'H12',level:0},{name:'H13',level:1},
+  {name:'H14',level:4},{name:'H15',level:5},{name:'H16',level:3},{name:'H17',level:2},
+  {name:'T1', level:1},{name:'T2', level:0},{name:'T3', level:3},{name:'T4', level:1},
+  {name:'C-flow',level:4},{name:'P1',level:1},{name:'P2',level:2},{name:'RF-pow',level:1},
+];
+function drawHeatmap(){
+  const el=document.getElementById('heatmap');
+  el.innerHTML=heatData.map(d=>`
+    <div class="heat-cell h${d.level}" onclick="selectSensor('${d.name}')">
+      <div class="heat-tooltip">${d.name}</div>
+      <span style="pointer-events:none;">${d.name.length<=3?d.name:d.name.slice(0,3)}</span>
+    </div>
+  `).join('');
+}
+function selectSensor(name){
+  document.getElementById('selected-sensor-label').textContent=name+' (선택됨)';
+  drawSensorChart(name);
+  highlightSensorRank(name);
+}
+
+// ──────────────────────────────────────────
+// SENSOR RANK
+// ──────────────────────────────────────────
+const sensorRanks=[
+  {name:'H15',contrib:82,color:'var(--accent-red)'},
+  {name:'H3',contrib:61,color:'var(--accent-orange)'},
+  {name:'C-flow',contrib:54,color:'var(--accent-orange)'},
+  {name:'T3',contrib:43,color:'var(--accent-yellow)'},
+  {name:'H14',contrib:38,color:'var(--accent-yellow)'},
+  {name:'H7',contrib:22,color:'var(--accent-green)'},
+];
+function drawSensorRank(){
+  const el=document.getElementById('sensor-rank-list');
+  el.innerHTML=sensorRanks.map((s,i)=>`
+    <div class="sensor-row" id="srank-${s.name}" onclick="selectSensor('${s.name}')">
+      <div class="sensor-rank">${i+1}</div>
+      <div class="sensor-name">${s.name}</div>
+      <div class="sensor-bar-wrap">
+        <div class="sensor-bar" style="width:${s.contrib}%;background:${s.color};"></div>
+      </div>
+      <div class="sensor-contrib">${s.contrib}%</div>
+    </div>
+  `).join('');
+}
+function highlightSensorRank(name){
+  document.querySelectorAll('.sensor-row').forEach(r=>r.classList.remove('selected'));
+  const el=document.getElementById('srank-'+name);
+  if(el) el.classList.add('selected');
+}
+
+// ──────────────────────────────────────────
+// SENSOR CHART (detail)
+// ──────────────────────────────────────────
+function drawSensorChart(sensor='H15'){
+  const svg=document.getElementById('sensor-chart');
+  if(!svg) return;
+  const W=svg.clientWidth||600, H=150;
+  const N=60;
+  const normal=genNoise(380,N,8);
+  const ref=genNoise(376,N,5);
+  // anomaly in last 10
+  const current=genNoise(378,N,8);
+  for(let i=N-12;i<N;i++) current[i][1]+=15+(i-(N-12))*1.5;
+
+  const p1=makePath(current,W,H,24);
+  const p2=makePath(ref,W,H,24);
+
+  // band: normal ±3sigma
+  const hi=normal.map(p=>[p[0],p[1]+22]);
+  const lo=normal.map(p=>[p[0],p[1]-22]);
+  const bandPath=makePath(hi,W,H,24)+' '+makePath(lo,W,H,24).replace('M','L').split('').reverse().join('').replace(/L/,'Z').split('').reverse().join('');
+
+  svg.innerHTML=`
+    <defs>
+      <linearGradient id="gband" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="#10b981" stop-opacity="0.08"/>
+      </linearGradient>
+    </defs>
+    <path d="${makePath(hi,W,H,24)} L${(W-24)},${(H-24)} L24,${(H-24)} Z" fill="rgba(16,185,129,0.07)"/>
+    <path d="${makePath(hi,W,H,24)}" fill="none" stroke="rgba(16,185,129,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+    <path d="${makePath(lo,W,H,24)}" fill="none" stroke="rgba(16,185,129,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+    <path d="${p2}" fill="none" stroke="#0ea5e9" stroke-width="1.5" opacity="0.6" stroke-dasharray="6,3"/>
+    <path d="${p1}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+    <line x1="${(24+(W-48)*(N-12)/N).toFixed(0)}" y1="8" x2="${(24+(W-48)*(N-12)/N).toFixed(0)}" y2="${H-16}" stroke="rgba(239,68,68,0.4)" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="${(24+(W-48)*(N-12)/N+4).toFixed(0)}" y="20" font-size="9" fill="#ef4444" font-family="monospace">이상 시작</text>
+  `;
+}
+
+// ──────────────────────────────────────────
+// CLUSTER CANVAS
+// ──────────────────────────────────────────
+function drawCluster(){
+  const cv=document.getElementById('clusterCanvas');
+  if(!cv) return;
+  const ctx=cv.getContext('2d');
+  const W=280, H=180;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#f8f9fb'; ctx.fillRect(0,0,W,H);
+
+  // normal cluster
+  const cx=120,cy=90,r=50;
+  for(let i=0;i<60;i++){
+    const angle=Math.random()*Math.PI*2;
+    const d=Math.random()*r;
+    const x=cx+Math.cos(angle)*d, y=cy+Math.sin(angle)*d;
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,119,204,0.45)'; ctx.fill();
+  }
+  // cluster label
+  ctx.font='10px Pretendard, sans-serif'; ctx.fillStyle='rgba(0,119,204,0.7)';
+  ctx.fillText('정상 클러스터',cx-35,cy+r+18);
+
+  // anomaly point
+  const ax=220, ay=50;
+  ctx.beginPath(); ctx.arc(ax,ay,7,0,Math.PI*2);
+  ctx.fillStyle='rgba(214,48,49,0.9)'; ctx.fill();
+  ctx.strokeStyle='rgba(214,48,49,0.35)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(ax,ay,14,0,Math.PI*2); ctx.stroke();
+  ctx.font='9px Pretendard, sans-serif'; ctx.fillStyle='#d63031';
+  ctx.fillText('현재 웨이퍼',ax-28,ay+26);
+
+  // distance arrow
+  ctx.beginPath(); ctx.moveTo(cx+r*0.7,cy-r*0.7); ctx.lineTo(ax-8,ay+8);
+  ctx.strokeStyle='rgba(0,0,0,0.12)'; ctx.lineWidth=1;
+  ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font='9px Pretendard, sans-serif'; ctx.fillStyle='rgba(0,0,0,0.35)';
+  ctx.fillText('거리: 3.4σ',155,60);
+}
+
+// ──────────────────────────────────────────
+// CONTRIB BARS (XAI)
+// ──────────────────────────────────────────
+function drawContribBars(){
+  const steps=[
+    {step:'GAS FLOW',sensors:[{name:'C-flow',v:54},{name:'H3',v:31}]},
+    {step:'CVD CH2',sensors:[{name:'H15',v:82},{name:'T3',v:43},{name:'H14',v:38}]},
+  ];
+  const el=document.getElementById('contrib-bars');
+  el.innerHTML=steps.map(s=>`
+    <div style="margin-bottom:14px;">
+      <div style="font-size:10px;font-family:var(--mono);color:var(--text-3);margin-bottom:6px;">${s.step}</div>
+      ${s.sensors.map(sen=>`
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+          <div style="font-size:10px;font-family:var(--mono);width:52px;color:var(--text-2);">${sen.name}</div>
+          <div style="flex:1;height:8px;background:var(--bg-3);border-radius:2px;overflow:hidden;">
+            <div style="height:100%;width:${sen.v}%;background:${sen.v>70?'var(--accent-red)':sen.v>40?'var(--accent-yellow)':'var(--accent-green)'};border-radius:2px;"></div>
+          </div>
+          <div style="font-size:10px;font-family:var(--mono);color:var(--text-3);width:28px;">${sen.v}%</div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────────
+// TIME SERIES PAGE CHARTS
+// ──────────────────────────────────────────
+function drawTSCharts(){
+  drawTSMain(); drawTSH3(); drawTST3();
+}
+function drawTSMain(){
+  const svg=document.getElementById('ts-main-chart');
+  if(!svg) return;
+  const W=svg.clientWidth||800, H=250;
+  const N=80;
+  const normal=genNoise(378,N,6);
+  const ref=genNoise(375,N,4);
+  const current=genNoise(376,N,7);
+  for(let i=N-16;i<N;i++) current[i][1]+=(i-(N-16))*2.2;
+  const hi=normal.map(p=>[p[0],p[1]+20]);
+  const lo=normal.map(p=>[p[0],p[1]-20]);
+  const p1=makePath(current,W,H,32);
+  const p2=makePath(ref,W,H,32);
+  const anomalyX=(32+(W-64)*(N-16)/N).toFixed(0);
+  svg.innerHTML=`
+    <path d="${makePath(hi,W,H,32)} L${W-32},${H-32} L32,${H-32} Z" fill="rgba(13,158,110,0.07)"/>
+    <path d="${makePath(hi,W,H,32)}" fill="none" stroke="rgba(13,158,110,0.35)" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <path d="${makePath(lo,W,H,32)}" fill="none" stroke="rgba(13,158,110,0.35)" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <text x="${(W/2-30).toFixed(0)}" y="18" font-size="9" fill="rgba(13,158,110,0.6)" font-family="Pretendard,sans-serif">▲ 학습 정상 범위 상한 (±3σ)</text>
+    <path d="${p2}" fill="none" stroke="#0077cc" stroke-width="2" opacity="0.7" stroke-dasharray="7,4"/>
+    <path d="${p1}" fill="none" stroke="#d63031" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="${anomalyX}" y1="24" x2="${anomalyX}" y2="${H-24}" stroke="rgba(214,48,49,0.4)" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <rect x="${anomalyX}" y="24" width="${W-32-anomalyX}" height="${H-48}" fill="rgba(214,48,49,0.04)"/>
+    <text x="${(Number(anomalyX)+6).toFixed(0)}" y="38" font-size="10" fill="#d63031" font-family="Pretendard,sans-serif" font-weight="600">▲ 이상 구간 시작</text>
+    <text x="32" y="${H-8}" font-size="9" fill="#8896a8" font-family="Pretendard,sans-serif">-6H</text>
+    <text x="${(W-40).toFixed(0)}" y="${H-8}" font-size="9" fill="#8896a8" font-family="Pretendard,sans-serif">현재</text>
+  `;
+}
+function drawTSH3(){
+  const svg=document.getElementById('ts-h3-chart');
+  if(!svg) return;
+  const W=svg.clientWidth||400, H=130;
+  const pts=genNoise(310,50,10);
+  for(let i=38;i<50;i++) pts[i][1]+=6;
+  svg.innerHTML=`<path d="${makePath(pts,W,H,20)}" fill="none" stroke="var(--accent-yellow)" stroke-width="1.5"/>`;
+}
+function drawTST3(){
+  const svg=document.getElementById('ts-t3-chart');
+  if(!svg) return;
+  const W=svg.clientWidth||400, H=130;
+  const pts=genNoise(278,50,8);
+  for(let i=40;i<50;i++) pts[i][1]+=5;
+  svg.innerHTML=`<path d="${makePath(pts,W,H,20)}" fill="none" stroke="var(--accent-orange)" stroke-width="1.5"/>`;
+}
+
+// ──────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────
+function init(){
+  updateClock(); setInterval(updateClock,1000);
+  drawEquipCards();
+  drawHeatmap();
+  drawSensorRank();
+  setTimeout(()=>{ drawSensorChart(); },100);
+  setTimeout(()=>{ drawCluster(); },100);
+  drawContribBars();
+  highlightSensorRank('H15');
+}
+</script>
+</body>
+</html>
